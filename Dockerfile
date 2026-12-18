@@ -10,6 +10,8 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /install /usr/local
+# YouTube artık JS meydan okuması gönderiyor; yt-dlp onu deno ile çözüyor, yoksa formatlar eksik kalıyor
+COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
 
 RUN useradd --create-home --uid 1000 app
 WORKDIR /app

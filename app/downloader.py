@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,17 @@ FORMAT_OPTIONS: dict[str, dict[str, Any]] = {
         "postprocessors": [{"key": "FFmpegMetadata"}],
     },
 }
+
+
+def _auth_options() -> dict[str, Any]:
+    """Bot kontrolünü aşmak için isteğe bağlı çerez: Netscape biçimli dosya ya da tarayıcı adı."""
+    cookie_file = os.environ.get("CONVERTER_COOKIES")
+    if cookie_file:
+        return {"cookiefile": cookie_file}
+    browser = os.environ.get("CONVERTER_COOKIES_FROM_BROWSER")
+    if browser:
+        return {"cookiesfrombrowser": (browser,)}
+    return {}
 
 
 def mp4_format(max_height: int | None) -> str:
@@ -156,7 +168,7 @@ def _extract(url: str, options: dict[str, Any], download: bool) -> Any:
     # yt-dlp ağır bir import; testler ve uygulamanın açılışı ona bağlı kalmasın.
     from yt_dlp import YoutubeDL
 
-    with YoutubeDL({**BASE_OPTIONS, "logger": QuietLogger(), **options}) as ydl:
+    with YoutubeDL({**BASE_OPTIONS, **_auth_options(), "logger": QuietLogger(), **options}) as ydl:
         return ydl.extract_info(url, download=download)
 
 

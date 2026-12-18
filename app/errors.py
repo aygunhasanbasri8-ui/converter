@@ -29,7 +29,13 @@ def readable_error(error: Exception) -> str:
         (("unsupported url", "is not a valid url"), "Bu bağlantı desteklenmiyor. Adresi kontrol et."),
         (("private video", "members-only"), "Video özel ya da üyelere kapalı, indirilemiyor."),
         (("video unavailable", "removed"), "Video yayından kalkmış görünüyor."),
-        (("sign in", "confirm your age", "cookies"), "Bu içerik oturum açmayı gerektiriyor, indirilemiyor."),
+        # YouTube aynı IP'den çok istek görünce "not a bot" der; içerik açık olsa da çıkar ve geçicidir
+        (
+            ("not a bot",),
+            "YouTube bu ağdan gelen isteği bot sandı. Birkaç dakika sonra tekrar dene; "
+            "sürerse yt-dlp'yi güncelle ya da CONVERTER_COOKIES ile çerez dosyası ver.",
+        ),
+        (("confirm your age", "sign in", "cookies"), "Bu içerik oturum açmayı gerektiriyor, indirilemiyor."),
         (
             ("requested format is not available",),
             "Seçtiğin biçim bu içerik için mevcut değil. Diğer biçimi dene.",

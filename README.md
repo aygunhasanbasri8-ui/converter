@@ -92,6 +92,11 @@ the file extension may therefore differ.
 | MP3 bit rate (192 kbps), MP4 quality selection | `app/downloader.py` |
 | File retention (1 hour), cleanup interval (5 min), worker count (2) | `app/config.py` |
 | Port (8000) | `main.py` |
+| YouTube cookies: `CONVERTER_COOKIES=/path/cookies.txt` or `CONVERTER_COOKIES_FROM_BROWSER=chrome` | environment variable |
+
+If YouTube asks you to confirm you are not a bot, it is usually a temporary IP block; retry in a few
+minutes. If it keeps happening, update yt-dlp (`pip install -U "yt-dlp[default]"`) and install deno,
+which yt-dlp uses to solve YouTube's JS challenge. Cookies are the last resort.
 
 The server deliberately listens on `127.0.0.1` only. If you want to expose it to the
 network, you first need to add authentication, access control and tighter resource limits;
