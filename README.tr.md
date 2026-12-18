@@ -93,6 +93,11 @@ uzantısı o yüzden farklı olabilir.
 | MP3 bit hızı (192 kbps), MP4 kalite seçimi | `app/downloader.py` |
 | Dosya saklama süresi (1 saat), temizlik aralığı (5 dk), worker sayısı (2) | `app/config.py` |
 | Port (8000) | `main.py` |
+| YouTube çerezi: `CONVERTER_COOKIES=/yol/cookies.txt` ya da `CONVERTER_COOKIES_FROM_BROWSER=chrome` | ortam değişkeni |
+
+YouTube "bot olmadığını doğrula" derse bu genelde geçici bir IP kısıtı; birkaç dakika sonra
+tekrar dene. Sürerse yt-dlp'yi güncelle (`pip install -U "yt-dlp[default]"`) ve deno kur:
+YouTube'un JS meydan okumasını yt-dlp deno ile çözüyor. Son çare çerez vermek.
 
 Sunucu bilerek yalnızca `127.0.0.1` üzerinde dinliyor. Ağa açacaksan önce kimlik
 doğrulama, erişim kontrolü ve daha sıkı kaynak sınırları eklemen gerekir; yoksa

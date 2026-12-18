@@ -47,6 +47,12 @@ class ErrorTests(unittest.TestCase):
         self.assertIn("ffmpeg", message)
         self.assertNotIn("Traceback", message)
 
+    def test_bot_check_is_not_reported_as_login_required(self) -> None:
+        message = readable_error(RuntimeError("Sign in to confirm you're not a bot. Use --cookies"))
+
+        self.assertIn("bot", message)
+        self.assertNotIn("oturum açmayı", message)
+
 
 if __name__ == "__main__":
     unittest.main()
