@@ -96,8 +96,9 @@ PARTIAL_SUFFIXES = {".part", ".ytdl", ".tmp"}
 
 
 class DownloadService:
-    def __init__(self, download_dir: Path, jobs: JobStore) -> None:
+    def __init__(self, download_dir: Path, jobs: JobStore, output_dir: Path | None = None) -> None:
         self._download_dir = download_dir
+        self._output_dir = output_dir
         self._jobs = jobs
 
     def inspect(self, url: str) -> dict[str, Any]:
@@ -113,12 +114,16 @@ class DownloadService:
             output = _find_output(target_dir, output_format)
             if output is None:
                 raise RuntimeError("Çıktı dosyası oluşmadı.")
+            if self._output_dir is not None:
+                output = _move_to(output, self._output_dir)
+                shutil.rmtree(target_dir, ignore_errors=True)
 
             self._jobs.update(
                 job_id,
                 state="ready",
                 percent=100.0,
                 path=str(output),
+                saved=self._output_dir is not None,
                 filename=output.name,
                 size=output.stat().st_size,
                 title=_first_entry(data).get("title") or output.stem,
@@ -180,6 +185,17 @@ def _first_entry(data: Any) -> dict[str, Any]:
         first = entries[0]
         return first if isinstance(first, dict) else {}
     return data
+
+
+def _move_to(source: Path, directory: Path) -> Path:
+    """Dosyayı klasöre taşır; aynı adda dosya varsa üzerine yazmaz, "ad (1)" yapar."""
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / source.name
+    number = 1
+    while target.exists():
+        target = directory / f"{source.stem} ({number}){source.suffix}"
+        number += 1
+    return Path(shutil.move(source, target))
 
 
 def _find_output(target_dir: Path, output_format: str) -> Path | None:

@@ -371,6 +371,7 @@ const el = {
 let format = "mp4";
 let poller = null;
 let source = null;
+let savedJob = null;   // dosyayı sunucu zaten kaydettiyse iş numarası
 let infoTimer = null;
 
 // Sabit yükseklikler, ama düz rampa yerine ses dalgası gibi dursun diye
@@ -463,6 +464,16 @@ function fillQualities(qualities) {
 el.go.addEventListener("click", start);
 el.url.addEventListener("keydown", (e) => { if (e.key === "Enter") start(); });
 el.again.addEventListener("click", reset);
+el.save.addEventListener("click", async (e) => {
+  if (!savedJob) return;
+  e.preventDefault();
+  try {
+    const res = await fetch("/api/reveal/" + savedJob, { method: "POST" });
+    if (!res.ok) el.state.textContent = (await res.json()).detail;
+  } catch (_) {
+    el.state.textContent = "Klasör açılamadı.";
+  }
+});
 
 async function start() {
   const url = el.url.value.trim();
@@ -543,11 +554,13 @@ function render(jobId, job) {
   } else if (job.state === "ready") {
     stopTracking();
     paint(100);
-    el.state.textContent = "Hazır";
+    el.state.textContent = job.saved ? "İndirilenler klasörüne kaydedildi" : "Hazır";
     el.pct.textContent = "%100";
     el.size.textContent = mb(job.size);
     el.rate.textContent = "";
     if (job.title) el.title.textContent = job.title;
+    savedJob = job.saved ? jobId : null;
+    el.save.textContent = job.saved ? "Klasörde göster" : "Dosyayı kaydet";
     el.save.href = "/api/file/" + jobId;
     el.save.setAttribute("download", job.filename || "");
     el.save.hidden = false;

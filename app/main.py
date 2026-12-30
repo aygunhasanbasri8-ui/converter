@@ -3,11 +3,14 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
+import subprocess
+import sys
 import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -18,6 +21,7 @@ from .config import (
     DOWNLOAD_DIR,
     JOB_TTL_SECONDS,
     MAX_WORKERS,
+    OUTPUT_DIR,
     STATIC_DIR,
     ensure_directories,
 )
@@ -29,7 +33,7 @@ from .models import DownloadRequest, InfoRequest
 ensure_directories()
 executor = ThreadPoolExecutor(max_workers=MAX_WORKERS, thread_name_prefix="download")
 jobs = JobStore(DOWNLOAD_DIR, executor, JOB_TTL_SECONDS)
-downloader = DownloadService(DOWNLOAD_DIR, jobs)
+downloader = DownloadService(DOWNLOAD_DIR, jobs, OUTPUT_DIR)
 
 
 def cleanup_worker(stop_event: threading.Event) -> None:
@@ -147,8 +151,21 @@ def file(job_id: str) -> FileResponse:
     if job is None or job.get("state") != "ready":
         raise HTTPException(status_code=404, detail="Dosya hazır değil.")
 
-    path = DOWNLOAD_DIR / job_id / job["filename"]
+    path = Path(job["path"])
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Dosya silinmiş.")
 
     return FileResponse(path, filename=path.name, media_type="application/octet-stream")
+
+
+@app.post("/api/reveal/{job_id}")
+def reveal(job_id: str) -> dict[str, bool]:
+    """Kaydedilen dosyayı Dosya Gezgini'nde seçili olarak gösterir."""
+    job = jobs.get(job_id)
+    if job is None or not job.get("saved") or sys.platform != "win32":
+        raise HTTPException(status_code=404, detail="Dosya hazır değil.")
+    path = Path(job["path"])
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Dosya taşınmış ya da silinmiş.")
+    subprocess.Popen(f'explorer /select,"{path}"')
+    return {"ok": True}

@@ -15,7 +15,7 @@ yt-dlp, dönüştürmeyi ffmpeg yapıyor.
 - Bağlantı yapıştırılınca başlık, yükleyen, süre ve kapak görselini gösterme.
 - İndirme ilerlemesi, hız ve kalan süre; MP3 dönüştürme ve MP4 birleştirme aşamaları ayrı gösterilir.
 - İşler arka planda bir worker havuzunda çalışır, fazlası sırada bekler.
-- Tamamlanan dosyalar bir saat sonra otomatik silinir.
+- Windows'ta biten dosya doğrudan İndirilenler klasörüne kaydedilir; diğer sistemlerde tarayıcıyla kaydedilir ve bir saat sonra silinir.
 - Anlaşılır Türkçe hata mesajları (özel video, desteklenmeyen bağlantı, ffmpeg eksik vb.).
 - Yalnızca `127.0.0.1` üzerinde dinler.
 
@@ -59,6 +59,7 @@ Kod stili ruff ile denetleniyor (`ruff check . && ruff format --check .`); GitHu
 | GET | `/api/progress/{job_id}` | İşin durumu (`queued`, `downloading`, `processing`, `ready`, `error`) ve ilerleme |
 | GET | `/api/events/{job_id}` | Aynı iş kaydı Server-Sent Events akışı olarak: her değişiklikte bir olay, iş `ready` ya da `error` olunca kapanır |
 | GET | `/api/file/{job_id}` | Hazır dosyayı indirir |
+| POST | `/api/reveal/{job_id}` | Kaydedilen dosyayı Dosya Gezgini'nde gösterir (Windows) |
 
 ## Yapı
 
@@ -71,7 +72,8 @@ Kod stili ruff ile denetleniyor (`ruff check . && ruff format --check .`); GitHu
 - `app/config.py`: Dizinler, süreler ve worker sayısı.
 - `static/index.html`: Arayüz.
 
-Her indirme `downloads/<job_id>/` altına iner ve bir saat sonra silinir. Aynı
+Her indirme `downloads/_gecici/<job_id>/` altında hazırlanır. Windows'ta oradan İndirilenler
+klasörüne taşınır; diğer sistemlerde bir saat sonra silinir. Aynı
 anda en fazla `MAX_WORKERS` kadar indirme çalışır, fazlası sırada bekler.
 
 ## Akış
@@ -93,6 +95,7 @@ uzantısı o yüzden farklı olabilir.
 | MP3 bit hızı (192 kbps), MP4 kalite seçimi | `app/downloader.py` |
 | Dosya saklama süresi (1 saat), temizlik aralığı (5 dk), worker sayısı (2) | `app/config.py` |
 | Port (8000) | `main.py` |
+| Kayıt klasörü: `CONVERTER_OUTPUT_DIR=/yol/klasor` | ortam değişkeni |
 | YouTube çerezi: `CONVERTER_COOKIES=/yol/cookies.txt` ya da `CONVERTER_COOKIES_FROM_BROWSER=chrome` | ortam değişkeni |
 
 YouTube "bot olmadığını doğrula" derse bu genelde geçici bir IP kısıtı; birkaç dakika sonra

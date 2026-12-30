@@ -15,7 +15,7 @@ and ffmpeg does the conversion.
 - Quality choice for MP4 (1080p, 720p, ... with an estimated size, listed from what the site offers).
 - Download progress, speed and remaining time; the MP3 conversion and MP4 merge steps are shown separately.
 - Jobs run in the background in a worker pool; extra ones wait in a queue.
-- Finished files are deleted automatically after one hour.
+- On Windows the finished file goes straight to the Downloads folder; elsewhere it is saved through the browser and deleted after one hour.
 - Clear error messages (private video, unsupported link, missing ffmpeg, etc.). The messages are in Turkish.
 - Listens on `127.0.0.1` only.
 
@@ -58,6 +58,7 @@ Style is checked with ruff (`ruff check . && ruff format --check .`); GitHub Act
 | GET | `/api/progress/{job_id}` | Job state (`queued`, `downloading`, `processing`, `ready`, `error`) and progress |
 | GET | `/api/events/{job_id}` | The same job record as a Server-Sent Events stream: one event per change, closed when the job is `ready` or `error` |
 | GET | `/api/file/{job_id}` | Downloads the finished file |
+| POST | `/api/reveal/{job_id}` | Shows the saved file in File Explorer (Windows) |
 
 ## Structure
 
@@ -70,7 +71,8 @@ Style is checked with ruff (`ruff check . && ruff format --check .`); GitHub Act
 - `app/config.py`: directories, durations and the worker count.
 - `static/index.html`: the UI.
 
-Every download lands in `downloads/<job_id>/` and is deleted after an hour. At most
+Every download is prepared in `downloads/_gecici/<job_id>/`. On Windows it is then moved to the
+Downloads folder; elsewhere it is deleted after an hour. At most
 `MAX_WORKERS` downloads run at the same time; the rest wait in a queue.
 
 ## Flow
@@ -92,6 +94,7 @@ the file extension may therefore differ.
 | MP3 bit rate (192 kbps), MP4 quality selection | `app/downloader.py` |
 | File retention (1 hour), cleanup interval (5 min), worker count (2) | `app/config.py` |
 | Port (8000) | `main.py` |
+| Output folder: `CONVERTER_OUTPUT_DIR=/path/folder` | environment variable |
 | YouTube cookies: `CONVERTER_COOKIES=/path/cookies.txt` or `CONVERTER_COOKIES_FROM_BROWSER=chrome` | environment variable |
 
 If YouTube asks you to confirm you are not a bot, it is usually a temporary IP block; retry in a few
