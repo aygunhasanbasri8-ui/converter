@@ -265,7 +265,7 @@ body[data-mode="mp3"] .bars i { height: calc(var(--h) * 100%); }
 
 /* display: block, hidden özniteliğini eziyor. */
 .save[hidden], .again[hidden] { display: none; }
-.quality { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.quality { display: flex; align-items: center; gap: 10px; margin: 12px 0 18px; }
 .quality[hidden], body[data-mode="mp3"] .quality { display: none; }
 .quality select {
   font: inherit;
@@ -293,7 +293,7 @@ body[data-mode="mp3"] .bars i { height: calc(var(--h) * 100%); }
 <body data-mode="mp4">
 <main class="console">
 
-  <p class="eyebrow">yerel makinede çalışır · <b id="engine">mp4 · en yüksek kalite</b></p>
+  <p class="eyebrow">yerel makinede çalışır · <b id="engine">mp4 · video + ses</b></p>
   <h1>Bağlantıyı yapıştır,<br>dosyayı al.</h1>
   <p class="lede">Bir video adresi ver, biçimi seç. Dosya senin makinende hazırlanır, hiçbir yere yüklenmez.</p>
 
@@ -356,7 +356,7 @@ body[data-mode="mp3"] .bars i { height: calc(var(--h) * 100%); }
 const BAR_COUNT = 72;
 const POLL_MS = 600;
 const PREVIEW_DELAY_MS = 700;
-const ENGINE_LABEL = { mp4: "mp4 · en yüksek kalite", mp3: "mp3 · 192 kbps" };
+const ENGINE_LABEL = { mp4: "mp4 · video + ses", mp3: "mp3 · 192 kbps" };
 
 const $ = (id) => document.getElementById(id);
 
@@ -372,6 +372,9 @@ let format = "mp4";
 let poller = null;
 let source = null;
 let infoTimer = null;
+let infoState = "idle";   // idle | loading | done
+let infoRequest = 0;      // geç gelen eski cevap yeni bağlantının listesini ezmesin
+let busy = false;
 
 // Sabit yükseklikler, ama düz rampa yerine ses dalgası gibi dursun diye
 // birkaç sinüsü çarpıyoruz.
@@ -399,6 +402,7 @@ document.querySelectorAll(".mode").forEach((btn) => {
     document.querySelectorAll(".mode").forEach((b) =>
       b.setAttribute("aria-pressed", String(b === btn)));
     el.engine.textContent = ENGINE_LABEL[format];
+    updateGo();
   });
 });
 
@@ -420,33 +424,68 @@ function clearStats() {
   el.pct.textContent = el.size.textContent = el.rate.textContent = "";
 }
 
-function setBusy(busy) {
-  el.go.disabled = busy;
-  el.go.textContent = busy ? "Çalışıyor" : "İndir";
+function setBusy(value) {
+  busy = value;
+  el.url.disabled = busy;
+  updateGo();
+}
+
+// MP4'te kalite listesi gelmeden indirme başlamasın; yoksa seçim yapılamadan en yükseği iner.
+function updateGo() {
+  const waiting = format === "mp4" && infoState === "loading";
+  el.go.disabled = busy || waiting;
+  el.go.textContent = busy ? "Çalışıyor" : waiting ? "Kaliteler okunuyor…" : "İndir";
 }
 
 // Her tuşta istek atmamak için yazma durulana kadar bekliyoruz.
-el.url.addEventListener("input", () => {
+// Yapıştırmada beklemeye gerek yok.
+el.url.addEventListener("input", (e) => {
   clearTimeout(infoTimer);
+  infoRequest++;
+  fillQualities([]);
   const url = el.url.value.trim();
-  if (!/^https?:\/\/\S{6,}/.test(url)) return;
-  infoTimer = setTimeout(() => preview(url), PREVIEW_DELAY_MS);
+  const valid = /^https?:\/\/\S{6,}/.test(url);
+  infoState = valid ? "loading" : "idle";
+  updateGo();
+  el.readout.hidden = !valid;
+  if (!valid) return;
+  el.title.textContent = "Bağlantı okunuyor…";
+  el.sub.textContent = "";
+  el.thumb.hidden = true;
+  el.save.hidden = true;
+  el.again.hidden = true;
+  el.state.classList.remove("bad");
+  el.state.textContent = "Kaliteler okunuyor";
+  clearStats();
+  paint(null);
+  const delay = e.inputType === "insertFromPaste" ? 0 : PREVIEW_DELAY_MS;
+  infoTimer = setTimeout(() => preview(url, infoRequest), delay);
 });
 
-async function preview(url) {
+async function preview(url, request) {
   try {
     const res = await postJson("/api/info", { url });
-    if (!res.ok) return;
     const data = await res.json();
-    el.readout.hidden = false;
+    if (request !== infoRequest) return;
+    infoState = "done";
+    updateGo();
+    if (busy) return;
+    if (!res.ok) throw new Error(data.detail);
     el.title.textContent = data.title || "Başlıksız";
     el.sub.textContent = joinDot([data.uploader, clock(data.duration)]);
     if (data.thumbnail) { el.thumb.src = data.thumbnail; el.thumb.hidden = false; }
     fillQualities(data.qualities || []);
     el.state.textContent = "İndirmeye hazır";
     paint(0);
-  } catch (_) {
-    // Önizleme olmasa da indirme çalışır, kullanıcıyı bununla rahatsız etmiyoruz.
+  } catch (err) {
+    if (request !== infoRequest) return;
+    infoState = "done";
+    updateGo();
+    if (busy) return;
+    el.title.textContent = "Bağlantı okunamadı";
+    el.state.textContent = err.message || "Kaliteler alınamadı.";
+    el.state.classList.add("bad");
+    paint(0);
   }
 }
 
@@ -465,6 +504,7 @@ el.url.addEventListener("keydown", (e) => { if (e.key === "Enter") start(); });
 el.again.addEventListener("click", reset);
 
 async function start() {
+  if (el.go.disabled) return;
   const url = el.url.value.trim();
   if (!url) { el.url.focus(); return; }
 
@@ -576,6 +616,9 @@ function reset() {
   el.again.hidden = true;
   el.state.classList.remove("bad");
   el.url.value = "";
+  infoState = "idle";
+  infoRequest++;
+  updateGo();
   fillQualities([]);
   el.url.focus();
 }
