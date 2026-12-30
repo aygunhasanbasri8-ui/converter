@@ -40,6 +40,10 @@ python main.py
 
 Open `http://127.0.0.1:8000` in the browser.
 
+On Windows, run `kisayol-olustur.ps1` once to avoid opening a console every time. The desktop shortcut it
+creates opens the app in its own window (port 8765); closing the window also stops the app, after any
+running download finishes.
+
 For the tests:
 
 ```bash

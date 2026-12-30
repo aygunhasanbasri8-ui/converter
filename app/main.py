@@ -31,6 +31,9 @@ executor = ThreadPoolExecutor(max_workers=MAX_WORKERS, thread_name_prefix="downl
 jobs = JobStore(DOWNLOAD_DIR, executor, JOB_TTL_SECONDS)
 downloader = DownloadService(DOWNLOAD_DIR, jobs)
 
+# Açık sayfa sayısı; baslat.pyw son pencere kapanınca programı buna bakarak kapatıyor.
+open_pages = 0
+
 
 def cleanup_worker(stop_event: threading.Event) -> None:
     while not stop_event.wait(CLEANUP_INTERVAL_SECONDS):
@@ -59,6 +62,23 @@ app = FastAPI(title="Video İndirici", docs_url=None, redoc_url=None, lifespan=l
 def index() -> HTMLResponse:
     content = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     return HTMLResponse(content)
+
+
+@app.get("/api/alive")
+async def alive(request: Request) -> StreamingResponse:
+    """Sayfa açık kaldıkça süren bağlantı."""
+
+    async def stream():
+        global open_pages
+        open_pages += 1
+        try:
+            yield ": acik\n\n"
+            while not await request.is_disconnected():
+                await asyncio.sleep(1)
+        finally:
+            open_pages -= 1
+
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
 @app.post("/api/info")

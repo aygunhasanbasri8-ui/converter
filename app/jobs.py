@@ -39,6 +39,10 @@ class JobStore:
             job = self._jobs.get(job_id)
             return dict(job) if job else None
 
+    def has_active(self) -> bool:
+        with self._lock:
+            return any(job["state"] not in ("ready", "error") for job in self._jobs.values())
+
     def submit(self, task: Callable[[], None]) -> None:
         self._executor.submit(task)
 

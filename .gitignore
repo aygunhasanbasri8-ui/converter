@@ -4,5 +4,6 @@ __pycache__/
 venv/
 .env
 downloads/
+converter.log
 .idea/
 .vscode/

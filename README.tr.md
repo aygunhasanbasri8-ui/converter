@@ -41,6 +41,10 @@ python main.py
 
 Tarayıcıda `http://127.0.0.1:8000` adresini aç.
 
+Windows'ta her seferinde konsol açmamak için `kisayol-olustur.ps1` dosyasını bir kez çalıştır. Masaüstüne
+gelen kısayol programı kendi penceresinde açar (port 8765); pencere kapanınca, süren indirme bittikten sonra
+program da kapanır.
+
 Testler için:
 
 ```bash

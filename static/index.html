@@ -385,6 +385,9 @@ for (let i = 0; i < BAR_COUNT; i++) {
 }
 const bars = [...el.bars.children];
 
+// Açık kaldığı sürece program çalışır; pencere kapanınca baslat.pyw kendini kapatır.
+if (window.EventSource) new EventSource("/api/alive");
+
 // percent null ise ilerleme bilinmiyor; şerit bekleme animasyonuna geçer.
 function paint(percent) {
   const filled = percent == null ? -1 : Math.round((percent / 100) * BAR_COUNT);
