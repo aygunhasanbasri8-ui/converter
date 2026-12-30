@@ -410,7 +410,19 @@ const clock = (s) => {
 };
 const joinDot = (parts) => parts.filter(Boolean).join("  ·  ");
 
-const postJson = (path, body) => fetch(path, {
+const MAX_MISSED_POLLS = 15;   // yaklaşık 9 sn
+const OFFLINE_MESSAGE = "Programa ulaşılamıyor, kapanmış olabilir. Programı yeniden açıp tekrar dene.";
+
+// fetch sunucuya ulaşamazsa tarayıcının ham "Failed to fetch" hatasını fırlatıyor.
+async function request(path, options) {
+  try {
+    return await fetch(path, options);
+  } catch (_) {
+    throw new Error(OFFLINE_MESSAGE);
+  }
+}
+
+const postJson = (path, body) => request(path, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
@@ -510,18 +522,27 @@ function follow(jobId) {
 
 function stopTracking() {
   clearInterval(poller);
+  poller = null;
+  missedPolls = 0;
   if (source) { source.close(); source = null; }
 }
 
+// Kısa bir kopma sürmekte olan indirmeyi başarısız göstermesin; üst üste kaçınca vazgeçiyoruz.
+let missedPolls = 0;
+
 async function track(jobId) {
-  let job;
+  let res;
   try {
-    const res = await fetch("/api/progress/" + jobId);
-    if (!res.ok) throw new Error("İş kaydı bulunamadı.");
-    job = await res.json();
+    res = await request("/api/progress/" + jobId);
   } catch (err) {
-    return fail(err.message);
+    if (!poller) return;
+    if (++missedPolls >= MAX_MISSED_POLLS) return fail(err.message);
+    el.state.textContent = "Bağlantı koptu, yeniden deneniyor";
+    return;
   }
+  missedPolls = 0;
+  if (!res.ok) return fail("İş kaydı bulunamadı.");
+  const job = await res.json();
   render(jobId, job);
 }
 
