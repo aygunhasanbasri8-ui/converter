@@ -3,6 +3,8 @@ from __future__ import annotations
 import copy
 import os
 import shutil
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -94,21 +96,61 @@ def available_qualities(data: dict[str, Any]) -> list[dict[str, Any]]:
 # İndirme yarıda kalırsa geride bunlar kalıyor, çıktı sanılmasın.
 PARTIAL_SUFFIXES = {".part", ".ytdl", ".tmp"}
 
+# Kalite listesi için alınan bilgi indirmede de kullanılıyor; siteye ikinci kez sormak hem yavaş
+# hem de YouTube'un bot kontrolüne takılma ihtimalini artırıyor.
+INFO_TTL_SECONDS = 10 * 60
+INFO_CACHE_SIZE = 20
+
 
 class DownloadService:
     def __init__(self, download_dir: Path, jobs: JobStore) -> None:
         self._download_dir = download_dir
         self._jobs = jobs
+        self._info: dict[str, tuple[float, dict[str, Any]]] = {}
+        self._info_lock = threading.Lock()
 
     def inspect(self, url: str) -> dict[str, Any]:
-        return _first_entry(_extract(url, {}, download=False))
+        cached = self._cached_info(url)
+        if cached is not None:
+            return cached
+        data = _extract(url, {}, download=False)
+        # Liste sonuçlarında tek video yok, onlar indirirken yeniden okunuyor.
+        if isinstance(data, dict) and data.get("formats"):
+            with self._info_lock:
+                self._info[url] = (time.monotonic(), data)
+                while len(self._info) > INFO_CACHE_SIZE:
+                    del self._info[next(iter(self._info))]
+        return _first_entry(data)
+
+    def _cached_info(self, url: str) -> dict[str, Any] | None:
+        with self._info_lock:
+            saved_at, data = self._info.get(url, (0.0, None))
+            if data is None:
+                return None
+            if time.monotonic() - saved_at > INFO_TTL_SECONDS:
+                del self._info[url]
+                return None
+            return data
+
+    def _fetch(self, url: str, options: dict[str, Any]) -> Any:
+        info = self._cached_info(url)
+        if info is not None:
+            try:
+                return _download_known(info, options)
+            except Exception as error:
+                # Dosya adreslerinin süresi dolmuş olabilir; yalnızca o durumda baştan sor.
+                if "HTTP Error 403" not in str(error) and "HTTP Error 410" not in str(error):
+                    raise
+                with self._info_lock:
+                    self._info.pop(url, None)
+        return _extract(url, options, download=True)
 
     def download(self, job_id: str, url: str, output_format: str, max_height: int | None = None) -> None:
         target_dir = self._download_dir / job_id
         target_dir.mkdir(parents=True, exist_ok=True)
 
         try:
-            data = _extract(url, self._options(target_dir, output_format, job_id, max_height), download=True)
+            data = self._fetch(url, self._options(target_dir, output_format, job_id, max_height))
 
             output = _find_output(target_dir, output_format)
             if output is None:
@@ -170,6 +212,16 @@ def _extract(url: str, options: dict[str, Any], download: bool) -> Any:
 
     with YoutubeDL({**BASE_OPTIONS, **_auth_options(), "logger": QuietLogger(), **options}) as ydl:
         return ydl.extract_info(url, download=download)
+
+
+def _download_known(info: dict[str, Any], options: dict[str, Any]) -> Any:
+    """Daha önce okunmuş video bilgisiyle indirir (yt-dlp'nin --load-info-json yolu)."""
+    from yt_dlp import YoutubeDL
+
+    with YoutubeDL({**BASE_OPTIONS, **_auth_options(), "logger": QuietLogger(), **options}) as ydl:
+        # Önceki biçim seçimi özel alanlarda duruyor; temizlenmezse yeni seçime karışır.
+        clean = ydl.sanitize_info(copy.deepcopy(info), remove_private_keys=True)
+        return ydl.process_ie_result(clean, download=True)
 
 
 def _first_entry(data: Any) -> dict[str, Any]:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
 import json
 import shutil
 import threading
@@ -44,6 +45,11 @@ async def lifespan(_: FastAPI):
     cleanup_thread.start()
     if shutil.which("ffmpeg") is None:
         print("ffmpeg bulunamadı. MP3 dönüşümü ve MP4 birleştirmesi çalışmaz.")
+    if shutil.which("deno") is None or importlib.util.find_spec("yt_dlp_ejs") is None:
+        print(
+            "YouTube doğrulaması için deno ve yt-dlp-ejs gerekiyor; eksikse bazı kaliteler görünmeyebilir. "
+            "Paketler: pip install -U -r requirements.txt"
+        )
     try:
         yield
     finally:
